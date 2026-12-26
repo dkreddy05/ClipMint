@@ -97,7 +97,6 @@ async def test_youtube_admin_trial_enforces_api_and_worker_gates(
                   "tiktok_client_key", "tiktok_client_secret",
                   "instagram_app_id", "instagram_app_secret"):
         monkeypatch.setattr(config, field, "test-credential")
-    monkeypatch.setattr(config, "monetization_enabled", True)
     await db_session.execute(
         text("UPDATE users SET is_admin = :admin WHERE id = 'user-1'"), {"admin": is_admin},
     )

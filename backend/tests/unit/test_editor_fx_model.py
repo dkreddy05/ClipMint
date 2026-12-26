@@ -557,7 +557,6 @@ async def test_export_binds_the_session_fx_inputs_around_a_dynamic_edits_render(
         get_clip_by_id=AsyncMock(return_value={"id": "clip", "task_id": "task"})))
     monkeypatch.setattr("src.database.AsyncSessionLocal", sessions)
     monkeypatch.setattr("src.services.task_service.TaskService", lambda _db: service)
-    monkeypatch.setattr(editor_service, "cap_export_for_plan", AsyncMock())
     monkeypatch.setattr(editor_service, "restore_session_media", AsyncMock())
     monkeypatch.setattr(editor_service, "render_document", render)
     asset = {"duration": 60, "faceTrack": {"base": "clean", "track": {}}, "matteVersion": "m1"}

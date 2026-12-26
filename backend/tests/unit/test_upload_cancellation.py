@@ -24,7 +24,7 @@ async def test_cancelled_authorization_aborts_created_upload_before_releasing_sl
     storage = SimpleNamespace(enabled=True, config=object(), begin_upload=begin, abort_upload=abort)
     monkeypatch.setattr(media, "MediaStorage", lambda: storage)
     monkeypatch.setattr(media, "_get_auth_context", AsyncMock(return_value=media.AuthContext(user_id="owner", team_id=None)))
-    monkeypatch.setattr(media, "_plan_upload_bytes", AsyncMock(return_value=4_000_000_000))
+    monkeypatch.setattr(media, "get_config", lambda: SimpleNamespace(max_video_upload_bytes=4_000_000_000))
     monkeypatch.setattr(media, "reserve_upload", AsyncMock(return_value="reservation"))
     monkeypatch.setattr(media, "bind_upload", AsyncMock())
     completed = AsyncMock()

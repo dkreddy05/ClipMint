@@ -739,7 +739,6 @@ async def test_concurrent_export_persists_to_migrated_session_prefix(api_client,
     monkeypatch.setattr(editor_service, "restore_session_media", AsyncMock())
     monkeypatch.setattr(editor_service, "document_footage", AsyncMock(return_value={}))
     monkeypatch.setattr(editor_service, "render_document", fake_render)
-    monkeypatch.setattr(editor_service, "cap_export_for_plan", AsyncMock())
 
     await editor_service.export_editor({}, "task-1", "clip-1", old_filename, job_id)
 

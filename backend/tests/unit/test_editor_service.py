@@ -254,7 +254,6 @@ def _export_fixture(tmp_path, monkeypatch, editor_store):
         get_clip_by_id=AsyncMock(return_value={"id": "clip", "task_id": "task"})))
     monkeypatch.setattr("src.database.AsyncSessionLocal", sessions)
     monkeypatch.setattr("src.services.task_service.TaskService", lambda _db: service)
-    monkeypatch.setattr("src.services.editor_service.cap_export_for_plan", AsyncMock())
     return key, directory, document
 
 
