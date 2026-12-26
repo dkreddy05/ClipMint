@@ -1,0 +1,23 @@
+[project]
+name = "clipmint-mcp"
+version = "0.1.0"
+description = "Model Context Protocol server for ClipMint — turn long videos into viral short clips."
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [{ name = "ClipMint" }]
+keywords = ["mcp", "clipmint", "video", "clips", "ai"]
+dependencies = [
+    "mcp[cli]>=1.30.0,<2",
+    "httpx>=0.27.0",
+    "pydantic>=2.6.0",
+]
+
+[project.scripts]
+clipmint-mcp = "clipmint_mcp.server:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/clipmint_mcp"]

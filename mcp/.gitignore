@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+clipmint-downloads/
+dist/
+build/
+*.egg-info/
+.uv/
