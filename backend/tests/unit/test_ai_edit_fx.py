@@ -294,7 +294,6 @@ class FakeRedis:
 
 @pytest.fixture
 def no_runtime_settings(monkeypatch):
-    monkeypatch.setattr(ai, "refund_ai_edit_usage", AsyncMock())
     monkeypatch.setattr("src.runtime_settings.load_runtime_settings_cache", AsyncMock())
 
     class Session:

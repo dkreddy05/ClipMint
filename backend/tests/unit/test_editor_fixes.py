@@ -409,8 +409,8 @@ async def test_fx_flag_uses_actor_user_id_not_task_owner(api_client, monkeypatch
     assert seen_users == ["member-2"]
 
 
-async def test_ai_edit_status_atomic_stale_refund_and_no_double_refund(api_client, monkeypatch):
-    http, service, clip, doc, directory, store, _ = api_client
+async def test_ai_edit_status_atomic_stale_timeout_writes_result_once(api_client, monkeypatch):
+    http, _service, _clip, _doc, _directory, _store, _ = api_client
     job_id = "a" * 32
     old_ts = int(time.time()) - editor.AI_EDIT_STALE_SECONDS - 60
     owner_payload = json.dumps({"owner": "task-1:clip-1", "queued_at": old_ts})
@@ -427,25 +427,16 @@ async def test_ai_edit_status_atomic_stale_refund_and_no_double_refund(api_clien
             return True
 
     monkeypatch.setattr(editor.JobQueue, "get_pool", AsyncMock(return_value=FakePool()))
-    refund = AsyncMock()
-    monkeypatch.setattr(editor, "refund_ai_edit_usage", refund)
-    monkeypatch.setattr(
-        editor,
-        "AIEditAllowanceService",
-        lambda db: SimpleNamespace(summary=AsyncMock(return_value={"used": 0, "limit": 10, "allowed": True})),
-    )
 
-    # First poll claims terminal lock atomically and refunds once.
+    # First poll claims terminal lock atomically and stores failed result.
     resp = await http.get(f"/tasks/task-1/clips/clip-1/editor/ai/{job_id}")
     assert resp.status_code == 200
     assert resp.json()["status"] == "failed"
-    refund.assert_awaited_once_with(job_id)
 
-    # Second poll sees already-stored failed result and never refunds again.
+    # Second poll sees already-stored failed result.
     resp2 = await http.get(f"/tasks/task-1/clips/clip-1/editor/ai/{job_id}")
     assert resp2.status_code == 200
     assert resp2.json()["status"] == "failed"
-    assert refund.await_count == 1
 
 
 def test_caption_words_with_timings_handles_empty_words():

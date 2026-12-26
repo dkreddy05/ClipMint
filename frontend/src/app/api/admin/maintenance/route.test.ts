@@ -80,7 +80,6 @@ it("creates, updates and deletes a window", async () => {
 it("feeds the app only published windows that are on now or start within 48 hours", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-12-04T12:00:00Z"));
-  vi.stubEnv("NEXT_PUBLIC_SELF_HOST", "false");
   const response = await publicFeed();
   expect(response.status).toBe(200);
   expect(response.headers.get("Cache-Control")).toBe("no-store");
@@ -89,6 +88,7 @@ it("feeds the app only published windows that are on now or start within 48 hour
       isPublished: true,
       endsAt: { gt: new Date("2026-12-04T12:00:00Z") },
       startsAt: { lte: new Date("2026-12-06T12:00:00Z") },
+      hostedOnly: false,
     },
   }));
 });

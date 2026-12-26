@@ -305,24 +305,17 @@ async def test_signing_and_abort_failure_keeps_sdk_identity_and_capacity(db_sess
         await reserve_upload(db_session, owner['id'], 1, storage.config)
 
 
-@pytest.mark.parametrize("plan,status,size,accepted", [
-    ("pro", "active", 60_000_000_000, True),
-    ("pro", "active", 60_000_000_001, False),
-    ("scale", "active", 90_000_000_000, True),
-    ("scale", "active", 90_000_000_001, False),
-    ("free", "inactive", 4_000_000_001, False),
+@pytest.mark.parametrize("size,accepted", [
+    (4_000_000_000, True),
+    (4_000_000_001, False),
 ])
-async def test_direct_upload_size_follows_the_plan(client, db_session, media_backend, auth_headers, plan, status, size, accepted):
+async def test_direct_upload_size_enforces_configured_limit(client, db_session, media_backend, auth_headers, size, accepted):
     storage = media_backend
-    storage.config.monetization_enabled = True
     storage.config.max_video_upload_bytes = 4_000_000_000
-    storage.config.pro_max_video_upload_bytes = 60_000_000_000
-    storage.config.scale_max_video_upload_bytes = 90_000_000_000
-    storage.config.team_max_video_upload_bytes = 90_000_000_000
-    await create_user(db_session, user_id="user-1", plan=plan, subscription_status=status)
+    await create_user(db_session, user_id="user-1")
     await db_session.execute(text("DELETE FROM media_upload_sessions WHERE user_id = 'user-1'"))
     await db_session.commit()
-    storage.client.create_multipart_upload = Mock(return_value={"UploadId": "plan-sized-upload"})
+    storage.client.create_multipart_upload = Mock(return_value={"UploadId": "sized-upload"})
     storage.client.generate_presigned_url = Mock(return_value="https://storage.test/part")
     request = {"filename": "recording.mp4", "size": size, "contentType": "video/mp4"}
     response = await client.post("/upload/authorize", json=request, headers=auth_headers)

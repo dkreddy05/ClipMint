@@ -227,7 +227,6 @@ class FakeRedis:
 
 @pytest.fixture
 def no_runtime_settings(monkeypatch):
-    monkeypatch.setattr(ai, "refund_ai_edit_usage", AsyncMock())
     monkeypatch.setattr("src.runtime_settings.load_runtime_settings_cache", AsyncMock())
 
     class Session:
@@ -356,28 +355,7 @@ async def client(tmp_path, monkeypatch):
         config=SimpleNamespace(temp_dir=str(tmp_path)),
     )
     pool = FakePool()
-    pool.allowance_limit = 10
-    pool.reserved = set()
 
-    class Allowance:
-        async def summary(self, user_id, *, team_id=None):
-            used = len(pool.reserved)
-            return {"plan": "pro", "limit": pool.allowance_limit, "used": used,
-                    "remaining": max(0, pool.allowance_limit - used),
-                    "resetsAt": "2026-12-01T00:00:00+00:00", "allowed": used < pool.allowance_limit}
-
-        async def reserve(self, user_id, job_id, *, team_id=None):
-            usage = await self.summary(user_id)
-            if not usage["allowed"]:
-                raise editor.AIEditLimitExceeded(usage)
-            pool.reserved.add(job_id)
-            return await self.summary(user_id)
-
-    async def refund(job_id):
-        pool.reserved.discard(job_id)
-
-    monkeypatch.setattr(editor, "AIEditAllowanceService", lambda db: Allowance())
-    monkeypatch.setattr(editor, "refund_ai_edit_usage", refund)
     monkeypatch.setattr(editor, "TaskService", lambda db: service)
     monkeypatch.setattr("src.api.routes.tasks._get_user_id_from_headers", AsyncMock(return_value="owner"))
     monkeypatch.setattr(editor.JobQueue, "get_pool", AsyncMock(return_value=pool))
@@ -431,18 +409,13 @@ async def test_results_are_private_to_their_clip(client, monkeypatch):
 
 
 async def test_instructions_are_validated_and_limited(client, monkeypatch):
-    http, document, pool, _ = client
+    http, document, _pool, _ = client
     send = lambda **body: http.post("/tasks/task/clips/clip/editor/ai", json={"basis": "clip.mp4", "document": document, **body})
 
     assert (await send(instruction="   ")).status_code == 400
     assert (await send(instruction="x" * 1001)).status_code == 400
     assert (await http.post("/tasks/task/clips/clip/editor/ai", json={"basis": "old.mp4", "document": document, "instruction": "x"})).status_code == 409
-    pool.allowance_limit = 1
     assert (await send(instruction="first")).status_code == 202
-    rejected = await send(instruction="second")
-    assert rejected.status_code == 429
-    assert rejected.json()["detail"]["code"] == "AI_EDIT_LIMIT_REACHED"
-    assert rejected.json()["detail"]["usage"]["remaining"] == 0
     monkeypatch.setattr(ai, "ai_editing_configured", lambda: False)
     assert (await send(instruction="third")).status_code == 503
 
@@ -451,20 +424,8 @@ async def test_editor_state_says_whether_ai_editing_is_available(client):
     http, *_ = client
     state = (await http.get("/tasks/task/clips/clip/editor")).json()
     assert state["aiEditing"] is True
-    assert state["aiEditUsage"]["remaining"] == 10
+    assert state["aiEditUsage"] == {"limit": None, "used": 0, "remaining": None, "resetsAt": None, "allowed": True}
     assert (await http.get("/tasks/task/clips/clip/editor/ai")).json() == state["aiEditUsage"]
-
-
-async def test_unsubscribed_users_cannot_queue_an_ai_edit(client):
-    http, document, pool, enqueue = client
-    pool.allowance_limit = 0
-    response = await http.post("/tasks/task/clips/clip/editor/ai", json={
-        "basis": "clip.mp4", "document": document, "instruction": "mute",
-    })
-    assert response.status_code == 402
-    assert response.json()["detail"]["usage"]["allowed"] is False
-    assert pool.reserved == set()
-    enqueue.assert_not_awaited()
 
 
 def test_output_schema_stays_small_enough_for_structured_outputs():
@@ -477,13 +438,12 @@ def test_output_schema_stays_small_enough_for_structured_outputs():
 
 
 @pytest.mark.parametrize("instruction", [None, 42, True, [], {"text": "mute"}])
-async def test_nontext_instructions_never_spend_quota(client, instruction):
-    http, document, pool, enqueue = client
+async def test_nontext_instructions_are_rejected(client, instruction):
+    http, document, _pool, enqueue = client
     response = await http.post("/tasks/task/clips/clip/editor/ai", json={
         "basis": "clip.mp4", "document": document, "instruction": instruction,
     })
     assert response.status_code == 400
-    assert pool.reserved == set()
     enqueue.assert_not_awaited()
 
 
@@ -551,7 +511,7 @@ async def test_sixteen_concurrent_jobs_keep_results_separate(monkeypatch, no_run
 
 
 @pytest.mark.parametrize("failure", ["metadata", "enqueue"])
-async def test_queue_failure_refunds_quota_and_removes_partial_request(client, monkeypatch, failure):
+async def test_queue_failure_removes_partial_request(client, monkeypatch, failure):
     http, document, pool, enqueue = client
     if failure == "metadata":
         original_set = pool.set
@@ -566,19 +526,4 @@ async def test_queue_failure_refunds_quota_and_removes_partial_request(client, m
         "basis": "clip.mp4", "document": document, "instruction": "mute",
     })
     assert response.status_code == 503
-    assert pool.reserved == set()
     assert pool.data == {}
-
-
-async def test_concurrent_requests_cannot_exceed_monthly_quota(client, monkeypatch):
-    import asyncio
-
-    http, document, pool, enqueue = client
-    pool.allowance_limit = 5
-    responses = await asyncio.gather(*(http.post("/tasks/task/clips/clip/editor/ai", json={
-        "basis": "clip.mp4", "document": document, "instruction": f"request {i}",
-    }) for i in range(50)))
-    assert sum(r.status_code == 202 for r in responses) == 5
-    assert sum(r.status_code == 429 for r in responses) == 45
-    assert enqueue.await_count == 5
-    assert len([key for key in pool.data if key.startswith("ai_edit:request:")]) == 5

@@ -8,15 +8,23 @@ import { ExamplesCatalog } from "@/components/marketing/examples-catalog";
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { exampleClips, examplesMediaOrigin, getExamplesCatalog } from "@/lib/examples";
+import { exampleClips, examplesMediaOrigin, getExamplesCatalog, type ExamplesCatalog as ExamplesCatalogData } from "@/lib/examples";
 import { getSiteUrl } from "@/lib/site";
 
-export const revalidate = 3600;
+export const dynamic = "force-dynamic";
+
+async function loadExamplesCatalog(): Promise<ExamplesCatalogData | null> {
+  try {
+    return await getExamplesCatalog();
+  } catch {
+    return null;
+  }
+}
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("examples");
-  const catalog = await getExamplesCatalog();
-  const { clip } = exampleClips(catalog).sort((a, b) => b.clip.viralityScore - a.clip.viralityScore)[0];
+  const catalog = await loadExamplesCatalog();
+  const topClip = catalog ? exampleClips(catalog).sort((a, b) => b.clip.viralityScore - a.clip.viralityScore)[0]?.clip : null;
   const title = t("meta.title");
   const description = t("meta.description");
   const url = `${getSiteUrl()}/examples`;
@@ -31,17 +39,18 @@ export async function generateMetadata(): Promise<Metadata> {
       url,
       siteName: "ClipMint",
       type: "website",
-      images: [{ url: clip.posterUrl, width: clip.width, height: clip.height, alt: clip.title }],
+      ...(topClip ? { images: [{ url: topClip.posterUrl, width: topClip.width, height: topClip.height, alt: topClip.title }] } : {}),
     },
-    twitter: { card: "summary_large_image", title, description, images: [clip.posterUrl] },
+    twitter: { card: "summary_large_image", title, description, ...(topClip ? { images: [topClip.posterUrl] } : {}) },
   };
 }
 
 export default async function ExamplesPage() {
   const t = await getTranslations("examples");
-  const catalog = await getExamplesCatalog();
+  const catalog = await loadExamplesCatalog();
   const siteUrl = getSiteUrl();
-  const clips = exampleClips(catalog);
+  const clips = catalog ? exampleClips(catalog) : [];
+  const mediaOrigin = catalog ? examplesMediaOrigin(catalog) : null;
   const structuredData = {
     "@context": "https://schema.org",
     "@graph": [
@@ -64,7 +73,7 @@ export default async function ExamplesPage() {
             description: t("videoDescription", { title: source.title, channel: source.channel }),
             thumbnailUrl: clip.posterUrl,
             contentUrl: clip.videoUrl,
-            uploadDate: catalog.generatedAt,
+            uploadDate: catalog?.generatedAt,
             duration: `PT${Math.round(clip.durationSeconds)}S`,
             isBasedOn: source.url,
           },
@@ -75,7 +84,7 @@ export default async function ExamplesPage() {
 
   return (
     <main className="min-h-screen bg-background text-foreground">
-      <link rel="preconnect" href={examplesMediaOrigin(catalog)} />
+      {mediaOrigin && <link rel="preconnect" href={mediaOrigin} />}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }} />
       <header className="border-b bg-background/95">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
@@ -94,13 +103,13 @@ export default async function ExamplesPage() {
           <Badge variant="secondary">{t("badge")}</Badge>
           <h1 className="mt-5 max-w-4xl font-display text-4xl font-extrabold tracking-tight sm:text-5xl">{t("heading")}</h1>
           <p className="mt-6 max-w-3xl text-lg leading-8 text-muted-foreground">
-            {t("intro", { clips: clips.length, sources: catalog.sources.length })}
+            {t("intro", { clips: clips.length, sources: catalog?.sources.length ?? 0 })}
           </p>
         </div>
       </section>
 
       <div className="mx-auto max-w-6xl px-6 py-12 md:py-16">
-        <ExamplesCatalog sources={catalog.sources} />
+        <ExamplesCatalog sources={catalog?.sources ?? []} />
 
         <aside className="mt-14 flex gap-3 rounded-lg border bg-muted/40 p-5 text-sm leading-7 text-muted-foreground">
           <Info aria-hidden className="mt-1 size-4 shrink-0" />
