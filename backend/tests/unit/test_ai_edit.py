@@ -424,8 +424,10 @@ async def test_editor_state_says_whether_ai_editing_is_available(client):
     http, *_ = client
     state = (await http.get("/tasks/task/clips/clip/editor")).json()
     assert state["aiEditing"] is True
-    assert state["aiEditUsage"] == {"limit": None, "used": 0, "remaining": None, "resetsAt": None, "allowed": True}
-    assert (await http.get("/tasks/task/clips/clip/editor/ai")).json() == state["aiEditUsage"]
+    assert "aiEditUsage" not in state
+    assert (await http.get("/tasks/task/clips/clip/editor/ai")).json() == {
+        "limit": None, "used": 0, "remaining": None, "resetsAt": None, "allowed": True,
+    }
 
 
 def test_output_schema_stays_small_enough_for_structured_outputs():

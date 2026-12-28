@@ -1052,7 +1052,7 @@ async def fx_plan(task_id: str, clip_id: str, request: Request, db: AsyncSession
         raise _dynamic_edits_not_available()
     pool = await JobQueue.get_pool()
     job_id = uuid.uuid4().hex
-    payer = _ai_edit_payer(actor, task)
+    payer = actor.user_id
     daily_key = await reserve_edit_plan(pool, payer)
     if daily_key is None:
         raise HTTPException(429, {

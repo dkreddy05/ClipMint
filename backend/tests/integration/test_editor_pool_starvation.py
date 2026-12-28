@@ -82,7 +82,7 @@ async def test_every_studio_route_works_on_a_single_connection_pool(client, auth
     state = await client.get(base, headers=auth_headers)
     assert state.status_code == 200, state.text
     body = state.json()
-    assert body["status"] == "ready" and body["aiEditUsage"]["limit"] == 10
+    assert body["status"] == "ready" and "aiEditUsage" not in body
     assert body["jobs"] == []
 
     saved = await client.patch(
