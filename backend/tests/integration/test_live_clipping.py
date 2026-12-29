@@ -237,7 +237,7 @@ async def test_stopping_a_session_keeps_its_parts(client, db_session, live_user,
 
 
 @pytest.mark.asyncio
-async def test_running_out_of_minutes_stops_the_session(db_session, live_user, monkeypatch, initialized_database):
+async def test_refused_part_stops_the_session(db_session, live_user, monkeypatch, initialized_database):
     from fastapi import HTTPException
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -251,12 +251,12 @@ async def test_running_out_of_minutes_stops_the_session(db_session, live_user, m
     _resolve(monkeypatch, _stream(3000.0 + 1900))
     monkeypatch.setattr(
         live_sessions, "_create_part",
-        AsyncMock(side_effect=HTTPException(status_code=402, detail={"code": "SUBSCRIPTION_REQUIRED", "message": "You've used this month's video minutes."})),
+        AsyncMock(side_effect=HTTPException(status_code=422, detail={"code": "PART_REFUSED", "message": "Stream cannot be clipped right now."})),
     )
-    assert await live_sessions.advance_live_sessions(maker) == {"due": 1, "stopped_minutes": 1}
+    assert await live_sessions.advance_live_sessions(maker) == {"due": 1, "failed": 1}
     row = (await db_session.execute(text("SELECT status, stop_reason, last_error FROM live_sessions WHERE id = :id"), {"id": session_id})).fetchone()
-    assert (row.status, row.stop_reason) == ("stopped", "minutes")
-    assert "minutes" in row.last_error
+    assert (row.status, row.stop_reason) == ("failed", "error")
+    assert "Stream cannot be clipped" in row.last_error
 
 
 @pytest.mark.asyncio
