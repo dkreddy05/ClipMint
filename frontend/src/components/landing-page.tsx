@@ -289,7 +289,7 @@ export default function LandingPage() {
                 <SocialProviderIcon provider="instagram" className="size-4" />
                 {t("publish.platforms.instagramShort")}
                 <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-                  {t("pricing.soon")}
+                  {t("publish.platforms.soon")}
                 </span>
               </span>
             </div>

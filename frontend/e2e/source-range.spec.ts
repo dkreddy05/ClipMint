@@ -41,7 +41,7 @@ test("an 8-hour stream: pick two hours of it and clip just that part", async ({ 
   await page.getByRole("button", { name: "Generate clips" }).click();
 
   const panel = page.getByTestId("source-range-panel");
-  await expect(panel.getByText("This 8 h video is over your 120-minute limit")).toBeVisible();
+  await expect(panel.getByText("This 8:00:00 video is over your 120-minute limit")).toBeVisible();
   await expect(panel.getByRole("textbox", { name: "End" })).toHaveValue("2:00:00");
 
   // Type an exact start; the part moves with it and keeps its two hours.
@@ -100,7 +100,7 @@ test("Creator over 180 minutes gets the picker without an upgrade", async ({ pag
   await page.getByRole("textbox").first().fill("https://kick.com/demo/videos/00000000-0000-0000-0000-000000000000");
   await page.getByRole("button", { name: "Generate clips" }).click();
   const panel = page.getByTestId("source-range-panel");
-  await expect(panel.getByText("This 5 h video is over your 180-minute limit")).toBeVisible();
+  await expect(panel.getByText("This 5:00:00 video is over your 180-minute limit")).toBeVisible();
   await expect(panel.getByRole("button", { name: /Upgrade/ })).toHaveCount(0);
   await expect(panel.getByRole("textbox", { name: "End" })).toHaveValue("3:00:00");
 });
